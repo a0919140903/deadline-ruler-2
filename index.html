@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>週期進度表 · Deadline Ruler</title>
+<meta name="description" content="主線與支線進度表，依期限自動標色與排序。">
+<meta name="theme-color" content="#16233A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="任務書">
+<style>
+  html,body{margin:0;padding:0;background:#EDF0EA;min-height:100%;}
+  @media (prefers-color-scheme: dark){ html,body{background:#121A20;} }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<style>
+  #root{
+    --ink:#16233A; --ink-2:#2A3A55; --paper:#EDF0EA; --card:#FFFFFF;
+    --line:#D6DCD3; --muted:#6C7A72; --on-ink:#FFFFFF; --hover:#E3E8DF;
+    --teal:#2F6F6B; --teal-dk:#245854;
+    --red:#BF3A2B; --amber:#C08608; --green:#3F7D52;
+    --grid:rgba(22,35,58,.28); --notch:rgba(255,255,255,.55);
+    --scrim:rgba(22,35,58,.42); --err-bg:#F7E7E4;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Noto Serif TC","Songti TC","PMingLiU",serif;
+    --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  #root[data-theme="dark"]{
+    --ink:#E7EDE6; --ink-2:#BFCBC4; --paper:#121A20; --card:#1A242B;
+    --line:#2D3A42; --muted:#8B9A94; --on-ink:#121A20; --hover:#243039;
+    --teal:#4FA096; --teal-dk:#62B4A9;
+    --red:#E0685A; --amber:#DDA53A; --green:#5FA875;
+    --grid:rgba(231,237,230,.26); --notch:rgba(0,0,0,.32);
+    --scrim:rgba(0,0,0,.62); --err-bg:#3A2320;
+  }
+
+  #root{font-family:var(--sans);color:var(--ink);background:var(--paper);min-height:100%;line-height:1.5;-webkit-font-smoothing:antialiased;}
+  #root *{box-sizing:border-box;}
+  #root button{font-family:inherit;cursor:pointer;}
+  #root button[disabled]{cursor:not-allowed;opacity:.42;}
+  #root input,#root textarea,#root select{font-family:inherit;color:inherit;}
+  #root :focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
+
+  /* 登入 */
+  .gate{max-width:520px;margin:0 auto;padding:34px 20px 72px;}
+  .gate-top{display:flex;justify-content:flex-end;gap:6px;margin-bottom:20px;}
+  .gate-mark{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;}
+  .gate h1{font-family:var(--serif);font-size:40px;line-height:1.1;font-weight:600;margin:10px 0 6px;letter-spacing:-.01em;}
+  .gate p.lede{color:var(--muted);font-size:14px;margin:0 0 28px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--ink-2);margin-bottom:6px;}
+  .field .hint{font-size:12px;color:var(--muted);margin-top:6px;}
+  .ctrl{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:3px;background:var(--card);font-size:15px;}
+  .ctrl:focus{border-color:var(--teal);}
+  .row{display:flex;gap:8px;}
+  .btn{border:1px solid var(--ink);background:var(--ink);color:var(--on-ink);padding:11px 18px;border-radius:3px;font-size:14px;font-weight:600;letter-spacing:.02em;}
+  .btn:hover:not([disabled]){background:var(--ink-2);border-color:var(--ink-2);}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500;}
+  .btn-ghost:hover:not([disabled]){background:var(--hover);border-color:var(--line);}
+  .btn-sm{padding:6px 11px;font-size:12px;}
+  .btn-teal{background:var(--teal);border-color:var(--teal);color:#fff;}
+  .btn-teal:hover:not([disabled]){background:var(--teal-dk);border-color:var(--teal-dk);}
+  .note{border-left:2px solid var(--line);padding:10px 0 10px 14px;font-size:12.5px;color:var(--muted);margin-top:26px;}
+
+  /* 框架 */
+  .wrap{max-width:1060px;margin:0 auto;padding:0 20px 80px;}
+  .topbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px;padding:22px 0 14px;border-bottom:1px solid var(--line);}
+  .topbar h1{font-family:var(--serif);font-size:26px;font-weight:600;margin:0;letter-spacing:-.01em;}
+  .topbar .who{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;}
+  .spacer{flex:1;}
+
+  /* 角色列 */
+  .player{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 0 16px;border-bottom:1px solid var(--line);}
+  .lv{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1;}
+  .lv small{font-size:10px;letter-spacing:.18em;color:var(--muted);display:block;margin-bottom:3px;}
+  .rank{font-family:var(--serif);font-size:15px;}
+  .xpwrap{flex:1;min-width:180px;}
+  .xpwrap .cap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--muted);margin-bottom:5px;text-transform:uppercase;}
+  .xpbar{height:9px;border:1px solid var(--ink);position:relative;overflow:hidden;background:var(--card);}
+  .xpbar i{display:block;height:100%;background:var(--teal);}
+  .xpbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 9px,var(--grid) 9px 10px);pointer-events:none;}
+  .stat{font-family:var(--mono);text-align:center;line-height:1.2;}
+  .stat b{display:block;font-size:19px;font-weight:600;}
+  .stat span{font-size:10px;letter-spacing:.1em;color:var(--muted);}
+
+  /* 刻度尺 */
+  .ruler{margin:20px 0 6px;}
+  .ruler-head{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-bottom:7px;}
+  .ruler-track{position:relative;height:66px;border-top:1px solid var(--ink);}
+  .ruler-track::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px 14px);}
+  .ruler-seg{position:absolute;top:0;height:7px;border-left:1px solid var(--ink);}
+  .ruler-seg span{position:absolute;top:11px;left:3px;font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;}
+  .pin{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,0);border:1.5px solid var(--card);}
+  .pin.imp{border-radius:1px;transform:translate(-50%,0) rotate(45deg);}
+  .ruler-empty{font-size:12.5px;color:var(--muted);padding-top:18px;}
+
+  /* 圖例 */
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:9px 0 0;font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.04em;}
+  .legend .it{display:flex;align-items:center;gap:6px;}
+  .sw{width:9px;height:9px;flex:none;border-radius:50%;}
+  .sw.sq{border-radius:1px;transform:rotate(45deg);}
+  .sw.bar{width:5px;height:15px;border-radius:1px;background-image:repeating-linear-gradient(to bottom,var(--notch) 0 1px,transparent 1px 6px);}
+  .legend a{color:var(--teal);text-decoration:underline;cursor:pointer;}
+
+  /* 說明書 */
+  .modal.wide{max-width:640px;}
+  .guide h3{font-family:var(--serif);font-size:17px;font-weight:600;margin:24px 0 9px;padding-top:14px;border-top:1px solid var(--line);}
+  .guide h3:first-of-type{border-top:0;padding-top:0;margin-top:6px;}
+  .guide p{font-size:13.5px;color:var(--ink-2);margin:0 0 9px;}
+  .guide .lead{font-size:13.5px;color:var(--muted);margin:-4px 0 16px;}
+  .gtable{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 10px;}
+  .gtable td{padding:7px 0;border-bottom:1px dotted var(--line);vertical-align:top;color:var(--ink-2);}
+  .gtable td:first-child{width:132px;padding-right:12px;}
+  .gtable tr:last-child td{border-bottom:0;}
+  .gkey{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--ink);}
+  .gsteps{counter-reset:g;padding:0;margin:0;list-style:none;}
+  .gsteps li{counter-increment:g;position:relative;padding-left:26px;margin-bottom:9px;font-size:13.5px;color:var(--ink-2);}
+  .gsteps li::before{content:counter(g);position:absolute;left:0;top:0;font-family:var(--mono);font-size:10px;color:var(--muted);border:1px solid var(--line);width:17px;height:17px;line-height:15px;text-align:center;border-radius:50%;}
+  .gnote{border-left:2px solid var(--amber);padding:9px 0 9px 13px;font-size:12.5px;color:var(--muted);margin:12px 0;}
+
+  /* 分頁 */
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 14px;}
+  .tabs{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--card);}
+  .tabs button{border:0;background:transparent;padding:7px 14px;font-size:13px;color:var(--muted);}
+  .tabs button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);font-weight:600;}
+
+  /* 任務卡 */
+  .stack{display:flex;flex-direction:column;gap:9px;}
+  .card{display:flex;gap:13px;background:var(--card);border:1px solid var(--line);border-radius:3px;padding:13px 15px 13px 0;}
+  .gauge{width:7px;flex:none;border-radius:0 2px 2px 0;background-image:repeating-linear-gradient(to bottom,var(--notch) 0 1px,transparent 1px 7px);}
+  .card-main{flex:1;min-width:0;}
+  .card-top{display:flex;gap:12px;align-items:flex-start;}
+  .title{font-size:15.5px;font-weight:600;margin:0;word-break:break-word;}
+  .card.done .title{text-decoration:line-through;color:var(--muted);}
+  .countdown{font-family:var(--mono);text-align:right;flex:none;line-height:1.15;}
+  .countdown b{display:block;font-size:21px;font-weight:600;letter-spacing:-.02em;}
+  .countdown i{font-style:normal;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+  .meta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:5px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;}
+  .note-text{font-size:13px;color:var(--ink-2);margin:7px 0 0;white-space:pre-wrap;word-break:break-word;}
+  .tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border:1px solid var(--line);border-radius:2px;color:var(--muted);}
+  .tag.on{border-color:var(--ink);color:var(--ink);}
+  .tag.xp{border-color:var(--teal);color:var(--teal);}
+  .progress{margin-top:9px;display:flex;align-items:center;gap:9px;}
+  .progress-track{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--teal);}
+  .progress-num{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:34px;text-align:right;}
+  .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+
+  /* 矩陣 */
+  .matrix{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .quad{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:13px;min-height:150px;}
+  .quad-head{display:flex;align-items:baseline;gap:8px;padding-bottom:9px;margin-bottom:11px;border-bottom:1px solid var(--line);}
+  .quad-head .q{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--muted);}
+  .quad-head h3{font-family:var(--serif);font-size:16px;font-weight:600;margin:0;}
+  .quad-head .do{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--muted);margin-left:auto;text-transform:uppercase;}
+  .mini{display:flex;gap:9px;align-items:baseline;padding:7px 0;border-bottom:1px dotted var(--line);}
+  .mini:last-child{border-bottom:0;}
+  .mini .dot{width:7px;height:7px;border-radius:50%;flex:none;transform:translateY(-1px);}
+  .mini .t{flex:1;font-size:13.5px;word-break:break-word;}
+  .mini .d{font-family:var(--mono);font-size:11px;color:var(--muted);flex:none;}
+  .empty{font-size:12.5px;color:var(--muted);padding:6px 0;}
+  .section-label{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:26px 0 9px;}
+
+  /* 支線 */
+  .slot{background:var(--card);border:1px solid var(--ink);border-radius:3px;padding:14px;margin-bottom:10px;}
+  .slot.open{border-style:dashed;border-color:var(--line);}
+  .slot-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:8px;}
+  .slot-head .n{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--muted);}
+  .slot-head .t{font-size:15px;font-weight:600;flex:1;}
+  .slot.cleared .t{text-decoration:line-through;color:var(--muted);}
+  .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:9px;}
+  .quest{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:12px;display:flex;flex-direction:column;gap:8px;}
+  .quest .t{font-size:14px;font-weight:600;word-break:break-word;}
+  .quest .n{font-size:12.5px;color:var(--muted);white-space:pre-wrap;}
+  .board-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px dotted var(--line);font-size:13.5px;}
+  .board-row:last-child{border-bottom:0;}
+  .board-row .v{font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .log-row{display:flex;gap:10px;font-family:var(--mono);font-size:11.5px;color:var(--muted);padding:5px 0;border-bottom:1px dotted var(--line);}
+  .log-row .x{color:var(--teal);flex:none;}
+  .log-row .t{flex:1;font-family:var(--sans);font-size:13px;color:var(--ink-2);}
+
+  /* 對話框 */
+  .scrim{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto;z-index:50;}
+  .modal{background:var(--paper);border-radius:4px;width:100%;max-width:520px;padding:22px;border:1px solid var(--line);}
+  .modal h2{font-family:var(--serif);font-size:21px;margin:0 0 16px;font-weight:600;}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;}
+  .seg button{border:1px solid var(--line);background:var(--card);padding:8px 13px;border-radius:3px;font-size:13px;color:var(--muted);}
+  .seg button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--on-ink);font-weight:600;}
+  .modal-acts{display:flex;gap:8px;margin-top:20px;}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:9px 16px;border-radius:3px;font-size:13px;z-index:60;max-width:90%;text-align:center;}
+  .code-box{font-family:var(--mono);font-size:19px;letter-spacing:.28em;background:var(--card);border:1px solid var(--line);border-radius:3px;padding:13px;text-align:center;}
+  .loading{padding:60px 20px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;}
+  .error{background:var(--err-bg);border:1px solid var(--red);color:var(--red);padding:9px 12px;border-radius:3px;font-size:13px;margin:12px 0;}
+
+  /* 刻度尺氣泡：觸控裝置點圓點時顯示 */
+  .pin{cursor:pointer;}
+  .pin::after{content:"";position:absolute;inset:-11px;border-radius:50%;}
+  .bubble{position:absolute;z-index:10;background:var(--ink);color:var(--on-ink);padding:7px 11px;border-radius:3px;font-size:12.5px;line-height:1.35;max-width:230px;box-shadow:0 4px 14px rgba(0,0,0,.22);}
+  .bubble .s{display:block;font-family:var(--mono);font-size:10.5px;opacity:.78;margin-top:2px;}
+  .bubble::before{content:"";position:absolute;left:var(--tail,12px);top:-5px;width:9px;height:9px;background:var(--ink);transform:rotate(45deg);}
+
+  /* 對話框：讓軟鍵盤叫出來時仍能捲到每個欄位 */
+  .modal{max-height:calc(100dvh - 48px);overflow-y:auto;-webkit-overflow-scrolling:touch;}
+
+  /* 只有真的有指標裝置才給 hover 效果，觸控點完不會卡在高亮 */
+  @media (hover:hover) and (pointer:fine){
+    .btn:hover:not([disabled]){background:var(--ink-2);border-color:var(--ink-2);}
+    .btn-ghost:hover:not([disabled]){background:var(--hover);border-color:var(--line);}
+    .btn-teal:hover:not([disabled]){background:var(--teal-dk);border-color:var(--teal-dk);}
+  }
+
+  /* 觸控裝置：把可按的東西放大到手指尺寸 */
+  @media (pointer:coarse){
+    .btn{padding:13px 20px;font-size:15px;}
+    .btn-sm{padding:11px 16px;font-size:13.5px;min-height:44px;}
+    .acts{gap:9px;}
+    .acts .danger{margin-left:auto;}
+    .tabs button{padding:12px 18px;font-size:14px;min-height:44px;}
+    .seg button{padding:12px 16px;font-size:14px;min-height:44px;}
+    .ctrl{padding:13px;font-size:16px;}
+    input[type=range]{height:34px;}
+    .pin{width:13px;height:13px;}
+    .ruler-track{height:78px;}
+    .legend a{padding:6px 0;display:inline-block;}
+    .quest{padding:14px;}
+    .card{padding:15px 16px 15px 0;}
+  }
+
+  @media (max-width:640px){
+    .matrix{grid-template-columns:1fr;}
+    .gate h1{font-size:32px;}
+    .countdown b{font-size:18px;}
+  }
+  @media (prefers-reduced-motion:reduce){#root *{transition:none!important;animation:none!important;}}
+</style>
+
+<script>
+(function(){
+  "use strict";
+  const root = document.getElementById('root');
+
+  /* ===== 圖示（任務書）：獨立開檔時當 favicon ===== */
+  const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+    + '<rect width="512" height="512" rx="112" fill="%2316233A"/>'
+    + '<path d="M148 74h248a30 30 0 0 1 30 30v304a30 30 0 0 1-30 30H148Z" fill="%23EDF0EA"/>'
+    + '<g fill="%239AA79A"><rect x="396" y="116" width="30" height="10" rx="5"/><rect x="396" y="156" width="30" height="10" rx="5"/><rect x="396" y="196" width="30" height="10" rx="5"/><rect x="396" y="236" width="30" height="10" rx="5"/><rect x="396" y="276" width="30" height="10" rx="5"/><rect x="396" y="316" width="30" height="10" rx="5"/><rect x="396" y="356" width="30" height="10" rx="5"/></g>'
+    + '<path d="M148 64h208a40 40 0 0 1 40 40v304a40 40 0 0 1-40 40H148Z" fill="%232F6F6B"/>'
+    + '<path d="M148 64h208a40 40 0 0 1 40 40v46H148Z" fill="%233F8C86"/>'
+    + '<path d="M92 64h56v384H92a20 20 0 0 1-20-20V84a20 20 0 0 1 20-20Z" fill="%231F4E4A"/>'
+    + '<circle cx="196" cy="180" r="24" fill="%23E04A38"/><rect x="232" y="167" width="132" height="26" rx="13" fill="%23F4F7F1"/>'
+    + '<circle cx="196" cy="256" r="24" fill="%23EFAF1E"/><rect x="232" y="243" width="104" height="26" rx="13" fill="%23F4F7F1" opacity=".72"/>'
+    + '<circle cx="196" cy="332" r="24" fill="%2357B26E"/><rect x="232" y="319" width="120" height="26" rx="13" fill="%23F4F7F1" opacity=".46"/>'
+    + '<path d="M320 64h76v168l-38-34-38 34Z" fill="%23C08608"/><path d="M320 64h38v134l-38 34Z" fill="%23EFAF1E"/></svg>';
+  try{
+    if(window.self === window.top && document.head){
+      if(!document.querySelector('link[rel="icon"]')){
+        const l = document.createElement('link');
+        l.rel = 'icon'; l.type = 'image/svg+xml';
+        l.href = 'data:image/svg+xml,' + ICON;
+        document.head.appendChild(l);
+      }
+      if('serviceWorker' in navigator && location.protocol === 'https:'){
+        navigator.serviceWorker.register('sw.js').catch(()=>{});
+      }
+    }
+  }catch(e){}
+
+  /* ===== 常數 ===== */
+  const DAY = 86400000;
+  const todayD = () => { const n=new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+  const parseD = s => { const p=String(s).split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+  const fmtD = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const daysLeft = s => Math.round((parseD(s) - todayD())/DAY);
+  const TODAY = fmtD(todayD());
+  const YESTERDAY = fmtD(new Date(todayD().getTime() - DAY));
+
+  const DEFAULTS = { red:3, yellow:14, sideLimit:2 };
+  const XP = { main:40, early:15, cycle:25, side:{light:10, medium:20, heavy:35} };
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  /* ===== 語言 ===== */
+  const D = {
+  zh:{
+    app:'週期進度表',
+    gLede:'主線由期限推著走，支線由你今天決定。一把尺看完所有餘裕。',
+    gName:'你的名字', gNameHint:'等級與連續天數各自獨立累積，共用同一張表時分得出誰是誰。',
+    gCode:'空間代碼', gCodeHint:'同一組代碼＝同一張進度表。把代碼給別人，他就能一起看、一起改。',
+    gCodePh:'6 碼英數', gGen:'產生新的', gEnter:'開啟進度表',
+    gNote:'這是輕量的名字＋代碼登入，不是有密碼保護的帳號系統。代碼等於鑰匙，只給你想共編的人；別放受試者個資或任何機密內容。',
+    errName:'填一下你的名字，等級才有地方記。', errCode:'空間代碼至少 4 碼。想不到就按「產生新的」。',
+    saveFail:'這次變更沒有存上去。檢查網路後再操作一次。',
+    loading:'載入中', opening:'開啟中',
+    bGuide:'使用說明', bShare:'分享', bSettings:'規則設定', bLogout:'切換空間',
+    toDark:'深色', toLight:'淺色', toLang:'EN',
+    ranks:['見習','入門','熟手','資深','專精','大師','宗師'],
+    xpNow:n=>'經驗值 '+n, toNext:n=>'距下一級 '+n, streak:'連續天數', todaySide:'今日支線',
+    rulerHead:'期限刻度尺 · 今起 90 天', rulerEmpty:'還沒有主線。新增第一個期限，它就會落在這把尺上。',
+    rulerOver:n=>'逾期 '+n+' 項 · ', rulerFar:n=>n+' 項在 90 天以外',
+    legImportant:'重要', legNormal:'一般', legFull:'完整說明',
+    segToday:'今天', segWeek:n=>n+' 週', segMonth:n=>n+' 個月',
+    tabMain:'主線清單', tabMatrix:'艾森豪矩陣', tabSide:'支線任務',
+    newMain:'新增主線', newSide:'新增支線',
+    lvRed:'危險', lvAmber:'中度', lvGreen:'不緊急',
+    repeat:{none:'單次',daily:'每日',weekly:'每週',monthly:'每月',yearly:'每年'},
+    diff:{light:'輕',medium:'中',heavy:'重'},
+    important:'重要', unimportant:'不重要',
+    xpPerCycle:'／輪', cyclesDone:n=>'已完成 '+n+' 輪', updatedBy:n=>'由 '+n+' 更新',
+    markDone:'標記完成', markUndone:'取消完成', cycleBtn:'完成本輪，推進到下一次',
+    edit:'編輯', del:'刪除', doneSection:n=>'已完成 · '+n,
+    emptyMain:'按「新增主線」開始。填上期限，程式會自動算出剩幾週、幾個月，並把最近的排到最上面。完成一項得 '+XP.main+' XP，提早 3 天以上再加 '+XP.early+'。',
+    quads:[['Q1','重要且緊急','立刻做'],['Q2','重要不緊急','排進日程'],['Q3','緊急不重要','委派或壓縮'],['Q4','不緊急不重要','刪掉或延後']],
+    emptyQuad:'這一格是空的。',
+    matrixNote:n=>'緊急＝顏色不是綠色（目前為 '+n+' 天內）。重要與否由你在編輯畫面決定。',
+    todayQuests:(d,n)=>'今日委託 · '+d+' · 上限 '+n+' 件',
+    slotN:n=>'委託 '+n, slotEmpty:'空的 — 從下面的清單接一件',
+    poolLabel:n=>'支線池 · 隨時可做，每天只能接 '+n+' 件',
+    team:'隊伍', recent:'最近紀錄',
+    emptyLog:'還沒有紀錄。完成任何一件主線或支線就會寫進來。',
+    emptyPool:'支線池是空的。按右上角「新增支線」建立你隨時能做的小事，例如讀 20 分鐘文獻、整理筆記、活動身體。',
+    pick:'接取', picked:'已接取', drop:'放回去', complete:'完成', clearedToday:'今天已完成',
+    boardYou:'（你）', boardVal:(lv,xp,st)=>'LV '+lv+' · '+xp+' XP · 連續 '+st+' 天',
+    mNewMain:'新增主線', mEditMain:'編輯主線',
+    fTitle:'項目名稱', fTitlePh:'例如：步態研究收案達 30 人',
+    fDue:'期限日期', fDueHint:'存檔後自動換算成第幾週、第幾個月，並依日期由近到遠排序。',
+    fImp:'重要性（矩陣的縱軸）', fRepeat:'週期',
+    fRepeatHint:'選了週期，完成一輪後期限自動往後推、進度歸零，每輪給 '+XP.cycle+' XP。',
+    fProg:'進度', fNote:'備註', fNotePh:'細節、卡住的地方、下一步',
+    add:'新增', saveChanges:'儲存變更', cancel:'取消',
+    mNewSide:'新增支線', mEditSide:'編輯支線',
+    sideIntro:n=>'支線沒有期限，是你狀態好時可以多做一點的事。每天最多接 '+n+' 件。',
+    qTitle:'支線名稱', qTitlePh:'例如：讀 20 分鐘文獻',
+    qDiff:'份量', qDiffHint:'份量決定經驗值。輕的門檻低，重的才是真正推進度的那種。',
+    qNote:'說明', qNotePh:'怎樣算完成？',
+    mShare:'分享這張進度表',
+    shareIntro:'把代碼交給對方，請他在登入畫面填同一組代碼。你們共用主線、支線池和隊伍列表，等級各自累積。',
+    copy:'複製代碼', close:'關閉',
+    shareNote:'共享的內容任何拿到代碼的人都能讀寫，也沒有版本還原。重要資料請自己另外留一份。',
+    mSettings:'規則設定', sName:'這張表的名稱',
+    sRed:n=>'紅色危險：剩餘 '+n+' 天以內', sAmber:n=>'黃色中度：剩餘 '+n+' 天以內',
+    sAmberHint:'超過就是綠色不緊急，矩陣的「緊急」也用這條線判斷。',
+    sLimit:'每日支線上限', sLimit1:'1 件', sLimit2:'2 件',
+    sLimitHint:'忙的時期調成 1 件，別讓支線吃掉主線的時間。已接取的委託不會因此消失。',
+    sSave:'儲存設定', savedRules:'規則已更新',
+    needTitle:'先給它一個名稱。', needDue:'選一個期限日期。', needQTitle:'先給支線一個名稱。',
+    confirmDel:t=>'刪除主線「'+t+'」？這個動作無法復原。', confirmDelSide:t=>'刪除支線「'+t+'」？',
+    limitUsed:'今天的委託額度用完了。明天再來。', took:t=>'已接取「'+t+'」',
+    copied:c=>'已複製代碼 '+c, copyFail:'複製不成功，手動選取代碼即可。',
+    pushed:d=>'下一次期限 '+d,
+    levelUp:(lv,rk)=>'　等級提升到 LV '+lv+'（'+rk+'）',
+    xpMain:t=>'完成主線「'+t+'」', xpEarly:n=>'（提早 '+n+' 天）',
+    xpCycle:(t,n)=>'推進週期「'+t+'」第 '+n+' 輪', xpSide:t=>'完成支線「'+t+'」',
+    startUse:'開始使用',
+    localBadge:'本機模式',
+    localNote:'這個網站沒有伺服器，資料只存在這台裝置的瀏覽器裡。換電腦、換瀏覽器或清除瀏覽資料都會看不到。要在別台裝置繼續，請用下面的匯出／匯入。',
+    shareLocalNote:'目前是本機模式。空間代碼只能在這台裝置上區分不同的表，別人輸入同一組代碼看不到你的內容。真正的多人即時共用需要後端服務，靜態網站做不到。',
+    dataSection:'資料備份',
+    bExport:'匯出備份', bImport:'匯入備份',
+    exported:'已下載備份檔', importOk:'匯入完成',
+    importFail:'檔案讀不出來，確認是這個程式匯出的 JSON。',
+    importConfirm:'匯入會覆蓋這張表目前的所有內容，確定嗎？'
+  },
+  en:{
+    app:'Deadline Ruler',
+    gLede:'Main quests are driven by their deadlines. Side quests are what you choose today.',
+    gName:'Your name', gNameHint:'Level and streak are tracked per person, so a shared board still tells you apart.',
+    gCode:'Space code', gCodeHint:'Same code, same board. Give the code to someone and they can read and edit it too.',
+    gCodePh:'6 characters', gGen:'Generate', gEnter:'Open board',
+    gNote:'This is a lightweight name-and-code sign-in, not a password-protected account. The code is the key, so share it only with people you want editing. Keep participant data and anything confidential off this board.',
+    errName:'Add your name so there is somewhere to keep your level.', errCode:'The code needs at least 4 characters. Press Generate if nothing comes to mind.',
+    saveFail:'That change did not save. Check your connection and try again.',
+    loading:'Loading', opening:'Opening',
+    bGuide:'Guide', bShare:'Share', bSettings:'Rules', bLogout:'Switch space',
+    toDark:'Dark', toLight:'Light', toLang:'中文',
+    ranks:['Novice','Apprentice','Steady','Seasoned','Expert','Master','Grandmaster'],
+    xpNow:n=>n+' XP', toNext:n=>n+' to next level', streak:'day streak', todaySide:'side quests today',
+    rulerHead:'Deadline ruler · next 90 days', rulerEmpty:'No main quests yet. Add a deadline and it will land on this ruler.',
+    rulerOver:n=>n+' overdue · ', rulerFar:n=>n+' beyond 90 days',
+    legImportant:'important', legNormal:'normal', legFull:'Full guide',
+    segToday:'today', segWeek:n=>n+' wks', segMonth:n=>n+' mo',
+    tabMain:'Main quests', tabMatrix:'Eisenhower matrix', tabSide:'Side quests',
+    newMain:'New main quest', newSide:'New side quest',
+    lvRed:'critical', lvAmber:'moderate', lvGreen:'relaxed',
+    repeat:{none:'once',daily:'daily',weekly:'weekly',monthly:'monthly',yearly:'yearly'},
+    diff:{light:'light',medium:'medium',heavy:'heavy'},
+    important:'important', unimportant:'not important',
+    xpPerCycle:'/cycle', cyclesDone:n=>n+' cycles done', updatedBy:n=>'updated by '+n,
+    markDone:'Mark done', markUndone:'Undo', cycleBtn:'Finish this cycle, roll to next',
+    edit:'Edit', del:'Delete', doneSection:n=>'Completed · '+n,
+    emptyMain:'Press "New main quest" to start. Add a deadline and the app works out the weeks and months left, then sorts the nearest to the top. Finishing one earns '+XP.main+' XP, plus '+XP.early+' if you are 3 or more days early.',
+    quads:[['Q1','Important & urgent','Do now'],['Q2','Important, not urgent','Schedule it'],['Q3','Urgent, not important','Delegate or trim'],['Q4','Neither','Drop or defer']],
+    emptyQuad:'Nothing here.',
+    matrixNote:n=>'Urgent means the colour is not green (currently within '+n+' days). You decide what counts as important in the edit screen.',
+    todayQuests:(d,n)=>'Today · '+d+' · '+n+' max',
+    slotN:n=>'Slot '+n, slotEmpty:'Empty — take one from the pool below',
+    poolLabel:n=>'Side quest pool · always available, '+n+' per day',
+    team:'Team', recent:'Recent activity',
+    emptyLog:'Nothing logged yet. Finish any main or side quest and it appears here.',
+    emptyPool:'The pool is empty. Press "New side quest" to add small things you can do any time, like reading for 20 minutes or getting out of your chair.',
+    pick:'Take', picked:'Taken', drop:'Put back', complete:'Complete', clearedToday:'Done today',
+    boardYou:' (you)', boardVal:(lv,xp,st)=>'LV '+lv+' · '+xp+' XP · '+st+'-day streak',
+    mNewMain:'New main quest', mEditMain:'Edit main quest',
+    fTitle:'Name', fTitlePh:'e.g. Recruit 30 participants for the gait study',
+    fDue:'Deadline', fDueHint:'Once saved, the app shows which week and month it falls in and sorts by nearest first.',
+    fImp:'Importance (matrix vertical axis)', fRepeat:'Cycle',
+    fRepeatHint:'With a cycle set, finishing one round rolls the deadline forward and resets progress. '+XP.cycle+' XP per round.',
+    fProg:'Progress', fNote:'Notes', fNotePh:'Details, what is stuck, the next step',
+    add:'Add', saveChanges:'Save changes', cancel:'Cancel',
+    mNewSide:'New side quest', mEditSide:'Edit side quest',
+    sideIntro:n=>'Side quests have no deadline. They are what you do when you have room to spare. '+n+' per day, maximum.',
+    qTitle:'Name', qTitlePh:'e.g. Read for 20 minutes',
+    qDiff:'Weight', qDiffHint:'Weight sets the XP. Light ones are easy to start, heavy ones actually move things.',
+    qNote:'Description', qNotePh:'What counts as finished?',
+    mShare:'Share this board',
+    shareIntro:'Give the code to someone and ask them to enter it on the sign-in screen. You share main quests, the side quest pool and the team list; levels stay separate.',
+    copy:'Copy code', close:'Close',
+    shareNote:'Anyone with the code can read and edit, and there is no version history. Keep your own copy of anything important.',
+    mSettings:'Rules', sName:'Board name',
+    sRed:n=>'Red / critical: '+n+' days or fewer left', sAmber:n=>'Amber / moderate: '+n+' days or fewer left',
+    sAmberHint:'Anything beyond that is green. The matrix uses this same line to decide what is urgent.',
+    sLimit:'Side quests per day', sLimit1:'1', sLimit2:'2',
+    sLimitHint:'Set it to 1 in busy stretches so side quests do not eat the main ones. Slots you already took stay put.',
+    sSave:'Save rules', savedRules:'Rules updated',
+    needTitle:'Give it a name first.', needDue:'Pick a deadline.', needQTitle:'Give the side quest a name first.',
+    confirmDel:t=>'Delete main quest "'+t+'"? This cannot be undone.', confirmDelSide:t=>'Delete side quest "'+t+'"?',
+    limitUsed:'You have used today\'s slots. Come back tomorrow.', took:t=>'Took "'+t+'"',
+    copied:c=>'Copied '+c, copyFail:'Copy failed — select the code by hand.',
+    pushed:d=>'Next deadline '+d,
+    levelUp:(lv,rk)=>'　Level up to LV '+lv+' ('+rk+')',
+    xpMain:t=>'Finished "'+t+'"', xpEarly:n=>' ('+n+' days early)',
+    xpCycle:(t,n)=>'Cycle '+n+' of "'+t+'"', xpSide:t=>'Side quest "'+t+'"',
+    startUse:'Get started',
+    localBadge:'Local mode',
+    localNote:'This site has no server, so everything lives in this browser on this device. Another computer, another browser, or clearing site data means starting over. Use export and import below to move a board across devices.',
+    shareLocalNote:'You are in local mode. The space code only separates boards on this device — someone entering the same code will not see your content. Real-time sharing between people needs a backend, which a static site cannot provide.',
+    dataSection:'Backup',
+    bExport:'Export', bImport:'Import',
+    exported:'Backup downloaded', importOk:'Import complete',
+    importFail:'Could not read that file. Check it is a JSON export from this app.',
+    importConfirm:'Importing replaces everything on this board. Continue?'
+  }};
+  const T = () => D[S.lang];
+
+  const SEED = {
+    zh:[
+      {title:'讀 20 分鐘文獻', difficulty:'medium', note:'一次一篇，讀不完也算。'},
+      {title:'整理今天的筆記或資料', difficulty:'light', note:''},
+      {title:'背 20 個單字', difficulty:'light', note:''},
+      {title:'離開椅子活動 15 分鐘', difficulty:'light', note:''},
+      {title:'挑一個卡住的主線推進 30 分鐘', difficulty:'heavy', note:'不求做完，只求動起來。'}
+    ],
+    en:[
+      {title:'Read for 20 minutes', difficulty:'medium', note:'One paper at a time. Not finishing still counts.'},
+      {title:'Tidy today\'s notes or data', difficulty:'light', note:''},
+      {title:'Review 20 vocabulary words', difficulty:'light', note:''},
+      {title:'Leave the chair for 15 minutes', difficulty:'light', note:''},
+      {title:'Push a stuck main quest for 30 minutes', difficulty:'heavy', note:'Not to finish it, just to move it.'}
+    ]
+  };
+
+  /* ===== 狀態 ===== */
+  let S = { stage:'boot', user:'', code:'', data:null, view:'main',
+            editing:null, modal:null, toast:'', error:'', bubble:null,
+            theme:'light', lang:'zh' };
+
+  /* ===== 儲存 ===== */
+  const wsKey = c => 'ws:' + c;
+
+  /* 儲存轉接器
+     CLOUD  = 在 Claude 環境裡，用共享儲存，換裝置或換人都看得到同一份
+     LOCAL  = 在一般網站（GitHub Pages）上，只能存在這台裝置的瀏覽器裡 */
+  const CLOUD = !!(window.storage && typeof window.storage.get === 'function');
+  const MODE = CLOUD ? 'cloud' : 'local';
+  const store = {
+    async get(k){
+      if(CLOUD) return (await window.storage.get(k, true)).value;
+      const v = window.localStorage.getItem('dr:'+k);
+      if(v === null) throw new Error('not found');
+      return v;
+    },
+    async set(k, v){
+      if(CLOUD){ await window.storage.set(k, v, true); return; }
+      window.localStorage.setItem('dr:'+k, v);
+    }
+  };
+  async function getP(k){ try{ return await store.get('p:'+k); }catch(e){ return null; } }
+  async function setP(k,v){ try{ await store.set('p:'+k, v); }catch(e){} }
+
+  function normalize(d, fresh){
+    d.name = d.name || T().app;
+    d.settings = Object.assign({}, DEFAULTS, d.settings||{});
+    if(d.settings.sideLimit !== 1 && d.settings.sideLimit !== 2) d.settings.sideLimit = 2;
+    d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+    d.sideQuests = Array.isArray(d.sideQuests) ? d.sideQuests : [];
+    d.players = (d.players && typeof d.players==='object') ? d.players : {};
+    if(fresh && !d.sideQuests.length) d.sideQuests = SEED[S.lang].map(q => Object.assign({id:uid()}, q));
+    return d;
+  }
+  async function loadWorkspace(code){
+    try{ return normalize(JSON.parse(await store.get(wsKey(code))), false); }
+    catch(e){ return null; }
+  }
+  async function persist(){
+    try{ await store.set(wsKey(S.code), JSON.stringify(S.data)); S.error=''; }
+    catch(e){ S.error = T().saveFail; render(); }
+  }
+
+  /* ===== 玩家 ===== */
+  function me(){
+    let p = S.data.players[S.user];
+    if(!p) p = S.data.players[S.user] = { xp:0, streak:0, last:'', daily:{date:TODAY,picked:[],done:[]}, log:[] };
+    if(!p.daily || p.daily.date !== TODAY) p.daily = { date:TODAY, picked:[], done:[] };
+    if(!Array.isArray(p.log)) p.log = [];
+    return p;
+  }
+  const shownStreak = p => (p.last===TODAY || p.last===YESTERDAY) ? p.streak : 0;
+  function levelOf(xp){
+    let lv=1, acc=0, need=100;
+    while(xp >= acc+need){ acc+=need; lv++; need = 100 + (lv-1)*60; }
+    return { lv, into:xp-acc, need, rank:T().ranks[Math.min(lv-1, T().ranks.length-1)] };
+  }
+  function award(xp, text){
+    const p = me(), before = levelOf(p.xp).lv;
+    p.xp += xp;
+    if(p.last === TODAY){}
+    else if(p.last === YESTERDAY){ p.streak = shownStreak(p) + 1; }
+    else { p.streak = 1; }
+    p.last = TODAY;
+    p.log.unshift({d:TODAY, t:text, x:xp});
+    p.log = p.log.slice(0,60);
+    const after = levelOf(p.xp).lv;
+    return after > before ? after : 0;
+  }
+
+  /* ===== 期限標記 ===== */
+  function isoWeek(d){
+    const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    t.setDate(t.getDate() - ((t.getDay()+6)%7) + 3);
+    const ft = new Date(t.getFullYear(), 0, 4);
+    ft.setDate(ft.getDate() - ((ft.getDay()+6)%7) + 3);
+    return 1 + Math.round((t - ft)/(7*DAY));
+  }
+  function remainLabel(n){
+    const zh = S.lang==='zh';
+    if(n < 0) return zh ? ['逾期 '+Math.abs(n),'天'] : ['Overdue '+Math.abs(n),'days'];
+    if(n === 0) return zh ? ['今天','到期'] : ['Today','due'];
+    if(n === 1) return zh ? ['明天','到期'] : ['Tomorrow','due'];
+    if(n < 7) return zh ? [String(n),'天後'] : [String(n),'days left'];
+    if(n < 30) return zh ? [String(Math.round(n/7)),'週後'] : [String(Math.round(n/7)),'weeks left'];
+    if(n < 365) return zh ? [String(Math.round(n/30)),'個月後'] : [String(Math.round(n/30)),'months left'];
+    return zh ? [(n/365).toFixed(1),'年後'] : [(n/365).toFixed(1),'years left'];
+  }
+  function stampLabel(s){
+    const d = parseD(s);
+    return S.lang==='zh'
+      ? d.getFullYear()+' 年 · 第 '+isoWeek(d)+' 週 · '+(d.getMonth()+1)+' 月'
+      : d.getFullYear()+' · Week '+isoWeek(d)+' · '+MON[d.getMonth()];
+  }
+  function spanLabel(n){
+    const zh = S.lang==='zh';
+    if(n<0) return zh ? '已逾期 '+Math.abs(n)+' 天' : 'overdue by '+Math.abs(n)+' days';
+    const w = Math.floor(n/7), m = Math.floor(n/30);
+    if(n<7) return zh ? '剩 '+n+' 天' : n+' days left';
+    if(n<30) return zh ? '剩 '+w+' 週 '+(n-w*7)+' 天' : w+' wk '+(n-w*7)+' d left';
+    return zh ? '剩 '+m+' 個月 '+(n-m*30)+' 天' : m+' mo '+(n-m*30)+' d left';
+  }
+  const level = n => n <= S.data.settings.red ? 'red' : (n <= S.data.settings.yellow ? 'amber' : 'green');
+  const COLOR = { red:'var(--red)', amber:'var(--amber)', green:'var(--green)' };
+  const levelText = lv => lv==='red' ? T().lvRed : (lv==='amber' ? T().lvAmber : T().lvGreen);
+
+  /* ===== 工具 ===== */
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const newCode = () => { const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; };
+  function toast(m){ S.toast=m; render(); clearTimeout(toast._t); toast._t=setTimeout(()=>{S.toast='';render();},2600); }
+  const sorted = () => S.data.tasks.slice().sort((a,b)=>{
+    if(a.done !== b.done) return a.done ? 1 : -1;
+    return parseD(a.due) - parseD(b.due);
+  });
+  function advance(due, r){
+    const d = parseD(due);
+    if(r==='daily') d.setDate(d.getDate()+1);
+    else if(r==='weekly') d.setDate(d.getDate()+7);
+    else if(r==='monthly') d.setMonth(d.getMonth()+1);
+    else if(r==='yearly') d.setFullYear(d.getFullYear()+1);
+    return fmtD(d);
+  }
+  function hash(s){ let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return h; }
+
+  /* ===== 畫面 ===== */
+  function render(){
+    root.dataset.theme = S.theme;
+    if(S.stage==='boot'){ root.innerHTML='<div class="loading">'+T().loading+'</div>'; return; }
+    root.innerHTML = (S.stage==='gate' ? viewGate() : viewBoard())
+      + (S.modal ? viewModal() : '')
+      + (S.toast ? '<div class="toast">'+esc(S.toast)+'</div>' : '');
+    bind();
+  }
+  const prefBtns = () =>
+    `<button class="btn btn-ghost btn-sm" data-act="theme">${S.theme==='light'?T().toDark:T().toLight}</button>
+     <button class="btn btn-ghost btn-sm" data-act="lang">${T().toLang}</button>`;
+
+  function viewGate(){
+    return `<div class="gate">
+      <div class="gate-top">${prefBtns()}</div>
+      <div class="gate-mark">Deadline Ruler</div>
+      <h1>${esc(T().app)}</h1>
+      <p class="lede">${esc(T().gLede)}</p>
+      ${S.error?'<div class="error">'+esc(S.error)+'</div>':''}
+      <div class="field"><label for="g-user">${T().gName}</label>
+        <input class="ctrl" id="g-user" placeholder="Ethan" value="${esc(S.user)}" autocomplete="off">
+        <div class="hint">${T().gNameHint}</div></div>
+      <div class="field"><label for="g-code">${T().gCode}</label>
+        <div class="row">
+          <input class="ctrl" id="g-code" placeholder="${T().gCodePh}" value="${esc(S.code)}" maxlength="12" autocapitalize="characters" autocomplete="off">
+          <button class="btn btn-ghost" data-act="gen-code">${T().gGen}</button>
+        </div>
+        <div class="hint">${T().gCodeHint}</div></div>
+      <button class="btn btn-teal" data-act="enter" style="width:100%">${T().gEnter}</button>
+      <div class="note">${T().gNote}</div>
+    </div>`;
+  }
+
+  function viewBoard(){
+    const list = sorted(), live = list.filter(t=>!t.done);
+    const p = me(), L = levelOf(p.xp), lim = S.data.settings.sideLimit;
+    return `<div class="wrap">
+      <div class="topbar">
+        <h1>${esc(S.data.name)}</h1>
+        <span class="who">${esc(S.user)} · ${esc(S.code)}${MODE==='local'?' · '+T().localBadge:''}</span>
+        <span class="spacer"></span>
+        ${prefBtns()}
+        <button class="btn btn-ghost btn-sm" data-act="guide">${T().bGuide}</button>
+        <button class="btn btn-ghost btn-sm" data-act="share">${T().bShare}</button>
+        <button class="btn btn-ghost btn-sm" data-act="settings">${T().bSettings}</button>
+        <button class="btn btn-ghost btn-sm" data-act="logout">${T().bLogout}</button>
+      </div>
+      <div class="player">
+        <div class="lv"><small>LV</small>${L.lv}</div>
+        <div class="rank">${esc(L.rank)}</div>
+        <div class="xpwrap">
+          <div class="cap"><span>${T().xpNow(p.xp)}</span><span>${T().toNext(L.need-L.into)}</span></div>
+          <div class="xpbar"><i style="width:${Math.round(L.into/L.need*100)}%"></i></div>
+        </div>
+        <div class="stat"><b>${shownStreak(p)}</b><span>${T().streak}</span></div>
+        <div class="stat"><b>${p.daily.done.length}/${lim}</b><span>${T().todaySide}</span></div>
+      </div>
+      ${S.error?'<div class="error">'+esc(S.error)+'</div>':''}
+      ${ruler(live)}
+      ${legend()}
+      <div class="bar">
+        <div class="tabs">
+          <button data-act="view" data-v="main" aria-pressed="${S.view==='main'}">${T().tabMain}</button>
+          <button data-act="view" data-v="matrix" aria-pressed="${S.view==='matrix'}">${T().tabMatrix}</button>
+          <button data-act="view" data-v="side" aria-pressed="${S.view==='side'}">${T().tabSide}</button>
+        </div>
+        <span class="spacer"></span>
+        ${S.view==='side'
+          ? '<button class="btn btn-teal btn-sm" data-act="new-side">'+T().newSide+'</button>'
+          : '<button class="btn btn-teal btn-sm" data-act="new">'+T().newMain+'</button>'}
+      </div>
+      ${S.view==='main' ? listView(list) : (S.view==='matrix' ? matrixView(live) : sideView())}
+    </div>`;
+  }
+
+  function ruler(live){
+    if(!live.length) return `<div class="ruler"><div class="ruler-head"><span>${T().rulerHead}</span></div>
+      <div class="ruler-track"><div class="ruler-empty">${T().rulerEmpty}</div></div></div>`;
+    const SPAN = 90;
+    const segs = [0,15,30,45,60,75,90].map(m=>{
+      const lab = m===0 ? T().segToday : (m%30===0 ? T().segMonth(m/30) : T().segWeek(m/7|0));
+      return `<div class="ruler-seg" style="left:${(m/SPAN)*100}%"><span>${lab}</span></div>`;
+    }).join('');
+    const pins = live.map(t=>{
+      const n = daysLeft(t.due);
+      const pct = Math.max(0, Math.min(100, (n/SPAN)*100));
+      const top = 26 + (Math.abs(hash(t.id))%3)*12;
+      return `<div class="pin ${t.important?'imp':''}" data-act="pin" data-id="${t.id}"
+        title="${esc(t.title)} · ${esc(spanLabel(n))}"
+        style="left:${pct}%;top:${top}px;background:${COLOR[level(n)]}"></div>`;
+    }).join('');
+    let bub = '';
+    const bt = S.bubble ? live.find(t=>t.id===S.bubble) : null;
+    if(bt){
+      const n = daysLeft(bt.due);
+      const pct = Math.max(0, Math.min(100, (n/SPAN)*100));
+      const top = 26 + (Math.abs(hash(bt.id))%3)*12 + 22;
+      let shift = 'translateX(-50%)', tail = '50%';
+      if(pct < 18){ shift = 'translateX(-14px)'; tail = '18px'; }
+      else if(pct > 82){ shift = 'translateX(calc(-100% + 14px))'; tail = 'calc(100% - 23px)'; }
+      bub = `<div class="bubble" style="left:${pct}%;top:${top}px;transform:${shift};--tail:${tail}">
+        ${esc(bt.title)}<span class="s">${esc(bt.due)} · ${esc(spanLabel(n))}</span></div>`;
+    }
+    const over = live.filter(t=>daysLeft(t.due)<0).length, far = live.filter(t=>daysLeft(t.due)>SPAN).length;
+    return `<div class="ruler">
+      <div class="ruler-head"><span>${T().rulerHead}</span><span>${over?T().rulerOver(over):''}${far?T().rulerFar(far):''}</span></div>
+      <div class="ruler-track" data-act="ruler-bg">${segs}${pins}${bub}</div></div>`;
+  }
+
+  function bands(){
+    const st = S.data.settings, zh = S.lang==='zh';
+    return zh ? {
+      red:'逾期 ～ 剩 '+st.red+' 天',
+      amber:'剩 '+(st.red+1)+' ～ '+st.yellow+' 天',
+      green:'剩 '+(st.yellow+1)+' 天以上'
+    } : {
+      red:'overdue to '+st.red+' days left',
+      amber:st.red+1+' to '+st.yellow+' days left',
+      green:st.yellow+1+'+ days left'
+    };
+  }
+  function legend(){
+    const b = bands(), zh = S.lang==='zh';
+    return `<div class="legend">
+      <span class="it"><span class="sw" style="background:var(--red)"></span>${zh?'紅':'Red'}　${b.red}</span>
+      <span class="it"><span class="sw" style="background:var(--amber)"></span>${zh?'黃':'Amber'}　${b.amber}</span>
+      <span class="it"><span class="sw" style="background:var(--green)"></span>${zh?'綠':'Green'}　${b.green}</span>
+      <span class="it"><span class="sw sq" style="background:var(--ink)"></span>${T().legImportant}</span>
+      <span class="it"><span class="sw" style="background:var(--ink)"></span>${T().legNormal}</span>
+      <span class="spacer"></span><a data-act="guide">${T().legFull}</a>
+    </div>`;
+  }
+
+  /* --- 主線 --- */
+  function listView(list){
+    const live = list.filter(t=>!t.done), done = list.filter(t=>t.done);
+    if(!list.length) return `<div class="quad"><div class="empty">${T().emptyMain}</div></div>`;
+    let h = `<div class="stack">${live.map(card).join('')}</div>`;
+    if(done.length) h += `<div class="section-label">${T().doneSection(done.length)}</div><div class="stack">${done.map(card).join('')}</div>`;
+    return h;
+  }
+  function card(t){
+    const n = daysLeft(t.due), lv = level(n), r = remainLabel(n), rep = t.repeat && t.repeat!=='none';
+    return `<div class="card ${t.done?'done':''}">
+      <div class="gauge" style="background-color:${t.done?'var(--line)':COLOR[lv]}"></div>
+      <div class="card-main">
+        <div class="card-top">
+          <div style="flex:1;min-width:0">
+            <p class="title">${esc(t.title)}</p>
+            <div class="meta"><span>${esc(t.due)}</span><span>${esc(stampLabel(t.due))}</span><span>${esc(spanLabel(n))}</span></div>
+          </div>
+          <div class="countdown"><b style="color:${t.done?'var(--muted)':COLOR[lv]}">${esc(r[0])}</b><i>${esc(r[1])}</i></div>
+        </div>
+        ${t.note?'<p class="note-text">'+esc(t.note)+'</p>':''}
+        <div class="meta" style="margin-top:8px">
+          <span class="tag ${t.important?'on':''}">${t.important?T().important:T().unimportant}</span>
+          <span class="tag">${levelText(lv)}</span>
+          <span class="tag">${T().repeat[t.repeat||'none']}</span>
+          <span class="tag xp">${rep?'+'+XP.cycle+' XP'+T().xpPerCycle:'+'+XP.main+' XP'}</span>
+          ${t.cycles?'<span class="tag">'+T().cyclesDone(t.cycles)+'</span>':''}
+          ${t.owner?'<span>'+esc(T().updatedBy(t.owner))+'</span>':''}
+        </div>
+        <div class="progress">
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.max(0,Math.min(100,t.progress||0))}%"></div></div>
+          <span class="progress-num">${t.progress||0}%</span>
+        </div>
+        <div class="acts">
+          ${rep ? `<button class="btn btn-ghost btn-sm" data-act="cycle" data-id="${t.id}">${T().cycleBtn}</button>`
+                : `<button class="btn btn-ghost btn-sm" data-act="toggle" data-id="${t.id}">${t.done?T().markUndone:T().markDone}</button>`}
+          <button class="btn btn-ghost btn-sm" data-act="bump" data-id="${t.id}" data-step="10">+10%</button>
+          <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${t.id}">${T().edit}</button>
+          <button class="btn btn-ghost btn-sm danger" data-act="del" data-id="${t.id}">${T().del}</button>
+        </div>
+      </div></div>`;
+  }
+
+  /* --- 矩陣 --- */
+  function matrixView(live){
+    const urgent = t => level(daysLeft(t.due)) !== 'green';
+    const fs = [t=>t.important&&urgent(t), t=>t.important&&!urgent(t), t=>!t.important&&urgent(t), t=>!t.important&&!urgent(t)];
+    return `<div class="matrix">${T().quads.map((z,i)=>{
+      const items = live.filter(fs[i]).sort((a,b)=>parseD(a.due)-parseD(b.due));
+      return `<div class="quad">
+        <div class="quad-head"><span class="q">${z[0]}</span><h3>${z[1]}</h3><span class="do">${z[2]}</span></div>
+        ${items.length ? items.map(t=>{
+          const n = daysLeft(t.due);
+          return `<div class="mini"><span class="dot" style="background:${COLOR[level(n)]}"></span><span class="t">${esc(t.title)}</span><span class="d">${esc(spanLabel(n))}</span></div>`;
+        }).join('') : '<div class="empty">'+T().emptyQuad+'</div>'}
+      </div>`;
+    }).join('')}</div>
+    <div class="section-label">${T().matrixNote(S.data.settings.yellow)}</div>`;
+  }
+
+  /* --- 支線 --- */
+  function sideView(){
+    const p = me(), lim = S.data.settings.sideLimit, pool = S.data.sideQuests;
+    const byId = id => pool.find(q=>q.id===id);
+    let slots = '';
+    for(let i=0;i<lim;i++){
+      const id = p.daily.picked[i], q = id ? byId(id) : null;
+      const cleared = id && p.daily.done.indexOf(id) >= 0;
+      if(!q){
+        slots += `<div class="slot open"><div class="slot-head"><span class="n">${T().slotN(i+1)}</span><span class="t" style="color:var(--muted);font-weight:500">${T().slotEmpty}</span></div></div>`;
+      }else{
+        slots += `<div class="slot ${cleared?'cleared':''}">
+          <div class="slot-head"><span class="n">${T().slotN(i+1)}</span><span class="t">${esc(q.title)}</span><span class="tag xp">+${XP.side[q.difficulty]} XP</span></div>
+          ${q.note?'<p class="note-text" style="margin-top:0">'+esc(q.note)+'</p>':''}
+          <div class="acts">${cleared
+            ? '<span class="tag on">'+T().clearedToday+'</span>'
+            : `<button class="btn btn-teal btn-sm" data-act="clear-side" data-id="${q.id}">${T().complete}</button>
+               <button class="btn btn-ghost btn-sm" data-act="drop-side" data-id="${q.id}">${T().drop}</button>`}</div>
+        </div>`;
+      }
+    }
+    const remaining = lim - p.daily.picked.length;
+    const poolHtml = pool.length ? `<div class="pool">${pool.map(q=>{
+      const picked = p.daily.picked.indexOf(q.id) >= 0;
+      return `<div class="quest">
+        <div class="t">${esc(q.title)}</div>
+        ${q.note?'<div class="n">'+esc(q.note)+'</div>':''}
+        <div class="meta" style="margin:0"><span class="tag">${T().diff[q.difficulty]}</span><span class="tag xp">+${XP.side[q.difficulty]} XP</span></div>
+        <div class="acts" style="margin-top:auto">
+          <button class="btn btn-teal btn-sm" data-act="pick-side" data-id="${q.id}" ${picked||remaining<=0?'disabled':''}>${picked?T().picked:T().pick}</button>
+          <button class="btn btn-ghost btn-sm" data-act="edit-side" data-id="${q.id}">${T().edit}</button>
+          <button class="btn btn-ghost btn-sm danger" data-act="del-side" data-id="${q.id}">${T().del}</button>
+        </div></div>`;
+    }).join('')}</div>` : `<div class="quad"><div class="empty">${T().emptyPool}</div></div>`;
+
+    const board = Object.keys(S.data.players).map(k=>({name:k,p:S.data.players[k]})).sort((a,b)=>b.p.xp-a.p.xp)
+      .map(x=>{ const L = levelOf(x.p.xp);
+        return `<div class="board-row"><span>${esc(x.name)}${x.name===S.user?T().boardYou:''}</span><span class="v">${T().boardVal(L.lv,x.p.xp,shownStreak(x.p))}</span></div>`;
+      }).join('');
+    const log = p.log.slice(0,12);
+    const logHtml = log.length ? log.map(e=>`<div class="log-row"><span>${esc(e.d)}</span><span class="t">${esc(e.t)}</span><span class="x">+${e.x}</span></div>`).join('')
+      : '<div class="empty">'+T().emptyLog+'</div>';
+
+    return `<div class="section-label">${T().todayQuests(TODAY, lim)}</div>${slots}
+      <div class="section-label">${T().poolLabel(lim)}</div>${poolHtml}
+      <div class="section-label">${T().team}</div><div class="quad">${board}</div>
+      <div class="section-label">${T().recent}</div><div class="quad">${logHtml}</div>`;
+  }
+
+  /* --- 說明書 --- */
+  function guideData(){
+    const st = S.data.settings, b = bands();
+    const sw = c => '<span class="sw" style="background:'+c+'"></span>';
+    if(S.lang==='zh') return {
+      lead:'下面的天數會跟著你在「規則設定」裡調的門檻自動更新，不會說一套做一套。',
+      secs:[
+        {h:'三分鐘上手', steps:[
+          '新增主線，填上期限。程式會自己算剩幾週幾個月、上什麼顏色、排在第幾位。',
+          '在編輯畫面選「重要／不重要」，這決定它會落在艾森豪矩陣哪一格。',
+          '每天到「支線任務」接 '+st.sideLimit+' 件小事，做完拿經驗值。',
+          '忙起來就到「規則設定」把支線上限調成 1 件，或把黃色門檻拉寬讓警訊提早出現。'
+        ]},
+        {h:'顏色：還剩多少餘裕', p:'顏色只看「今天到期限還剩幾天」，跟排序、重要性、進度都無關。每次打開重新計算。', rows:[
+          [sw('var(--red)')+'紅　危險', b.red+'　來不及的風險已經很高，包含所有逾期項目'],
+          [sw('var(--amber)')+'黃　中度', b.amber+'　該排時間了，還來得及安排'],
+          [sw('var(--green)')+'綠　不緊急', b.green+'　可以規劃，不用今天處理']
+        ], note:'目前門檻：紅 '+st.red+' 天、黃 '+st.yellow+' 天。這是絕對天數，不看任務本身要做多久——半年的收案目標和寄封信一樣是剩 '+st.red+' 天才轉紅。長期任務請自己拆成幾個中途期限，別等它自己變紅。'},
+        {h:'圖示', rows:[
+          ['<span class="sw bar" style="background-color:var(--red)"></span>左側刻度條','任務卡最左邊那條，顏色＝緊急程度。已完成的轉成灰色。'],
+          [sw('var(--ink)')+'圓點','刻度尺上的一般項目。橫向位置＝期限離今天多遠。'],
+          ['<span class="sw sq" style="background:var(--ink)"></span>菱形','刻度尺上標為「重要」的項目。滑過去會顯示名稱和剩餘時間。'],
+          ['28 天後','卡片右上的大字，是換算過的剩餘時間；下方小字是單位。逾期會直接寫「逾期 5 天」。'],
+          ['第 35 週 · 8 月','期限本身落在哪一週、哪個月，用 ISO 週次。方便對照學期或計畫的週次。'],
+          ['━━━','細橫條是完成百分比，按「+10%」推進，或在編輯畫面拉。'],
+          ['<span class="tag on">重要</span>','標籤外框變深＝標為重要。淺色是不重要。'],
+          ['<span class="tag xp">+40 XP</span>','綠框標籤是完成後可得的經驗值。'],
+          ['▌▌▌','頂端有刻痕的長條是等級進度，滿了就升級。']
+        ]},
+        {h:'主線與支線', rows:[
+          ['主線','有期限、會進刻度尺和矩陣。期限推著你走。數量不限。'],
+          ['支線','沒有期限，是狀態好時可以多做的事。<b>每天最多接 '+st.sideLimit+' 件</b>。'],
+          ['週期主線','設了每日／每週／每月的主線，按「完成本輪」後期限自動往後推、進度歸零，累計輪數。']
+        ], note:'支線上限不是為了限制你，是防止「做了三件小事所以今天很充實」的錯覺——額度用完就得回頭看主線。'},
+        {h:'艾森豪矩陣', p:'橫軸「緊急」由日期自動判定：<b>只要顏色不是綠色就算緊急</b>（目前是 '+st.yellow+' 天內）。縱軸「重要」由你自己決定，程式不會猜。', rows:[
+          ['Q1 重要且緊急','立刻做。這格長期塞滿，代表 Q2 被忽略太久了。'],
+          ['Q2 重要不緊急','排進日程。研究和長期計畫多半住在這裡，也最容易被吃掉。'],
+          ['Q3 緊急不重要','委派、壓縮或降低標準。別讓它假裝成 Q1。'],
+          ['Q4 不緊急不重要','刪掉或延後。留在表上只是製造焦慮。']
+        ]},
+        {h:'經驗值與等級', rows:[
+          ['主線完成',XP.main+' XP，提早 3 天以上再加 '+XP.early+'。壓線完成只有基本分。'],
+          ['週期推進','每輪 '+XP.cycle+' XP。'],
+          ['支線完成','輕 '+XP.side.light+'、中 '+XP.side.medium+'、重 '+XP.side.heavy+' XP。同一件當天只能算一次。'],
+          ['連續天數','當天完成任何一件（主線或支線都算）就續上。中斷歸零，但不扣經驗值，等級只會往上。'],
+          ['升級','第 1 級需要 100 XP，之後每級多 60。取消已完成的主線不會退還經驗值。']
+        ]},
+        {h:'外觀與語言', rows:[
+          ['深色／淺色','右上角切換，記在這台裝置上，不影響其他共用的人。'],
+          ['中文／EN','同上。切換不會動到你已經輸入的任務名稱和備註，那些維持原文。']
+        ]},
+        {h:'共用與限制', p:'同一組空間代碼＝同一張表。共用的是主線、支線池和隊伍列表；等級、連續天數、今日委託各自獨立。',
+         note:'名字＋代碼不是有密碼保護的帳號。代碼等於鑰匙，任何拿到的人都能讀寫，也沒有版本還原。別放受試者個資或任何機密內容，重要資料自己另外留一份。'}
+      ]};
+    return {
+      lead:'The day counts below follow whatever thresholds you set under Rules, so this page never contradicts the app.',
+      secs:[
+        {h:'Three minutes to start', steps:[
+          'Add a main quest with a deadline. The app works out the weeks and months left, the colour, and the position.',
+          'Mark it important or not in the edit screen. That decides which matrix quadrant it lands in.',
+          'Each day, take '+st.sideLimit+' small things from Side quests and earn XP for finishing them.',
+          'When things get heavy, drop the side quest limit to 1 under Rules, or widen the amber threshold so warnings arrive earlier.'
+        ]},
+        {h:'Colour: how much room is left', p:'Colour looks only at days between today and the deadline. Sorting, importance and progress do not affect it. Recalculated every time you open the app.', rows:[
+          [sw('var(--red)')+'Red', b.red+' — real risk of missing it, includes everything overdue'],
+          [sw('var(--amber)')+'Amber', b.amber+' — time to schedule it, still workable'],
+          [sw('var(--green)')+'Green', b.green+' — plan it, no need to touch it today']
+        ], note:'Current thresholds: red '+st.red+' days, amber '+st.yellow+' days. These are absolute day counts and ignore how long the work itself takes — a six-month recruitment target turns red at '+st.red+' days just like sending an email does. Break long work into interim deadlines rather than waiting for it to turn red on its own.'},
+        {h:'Icons', rows:[
+          ['<span class="sw bar" style="background-color:var(--red)"></span>Edge bar','The strip down the left of a card. Colour is urgency. Completed cards turn grey.'],
+          [sw('var(--ink)')+'Dot','A normal item on the ruler. Horizontal position is how far the deadline sits from today.'],
+          ['<span class="sw sq" style="background:var(--ink)"></span>Diamond','An item marked important. Hover to see its name and time left.'],
+          ['28 weeks left','The large figure top right is the converted time remaining; the small line below is the unit. Overdue items read "Overdue 5".'],
+          ['Week 35 · Aug','Which ISO week and month the deadline itself falls in — handy against a term or project schedule.'],
+          ['━━━','The thin bar is percent complete. Press +10% or drag it in the edit screen.'],
+          ['<span class="tag on">important</span>','A darker outline means marked important. Pale means not.'],
+          ['<span class="tag xp">+40 XP</span>','Green outline shows the XP on offer.'],
+          ['▌▌▌','The notched bar is level progress. Fill it to level up.']
+        ]},
+        {h:'Main and side quests', rows:[
+          ['Main','Has a deadline, appears on the ruler and in the matrix. The deadline drives it. No limit on how many.'],
+          ['Side','No deadline. What you do when you have room. <b>'+st.sideLimit+' per day, maximum.</b>'],
+          ['Cycling main','A main quest set to daily, weekly or monthly. Finishing a round rolls the deadline forward, resets progress and counts the round.']
+        ], note:'The daily cap is not there to restrict you. It stops the "I did three small things so today was productive" illusion — once the slots are gone, you have to look at the main quests again.'},
+        {h:'Eisenhower matrix', p:'The urgent axis is automatic: <b>anything not green counts as urgent</b> (currently within '+st.yellow+' days). The important axis is yours. The app never guesses it.', rows:[
+          ['Q1 Important & urgent','Do it now. A permanently full Q1 means Q2 has been neglected too long.'],
+          ['Q2 Important, not urgent','Schedule it. Research and long-term work live here, and it is the easiest to lose.'],
+          ['Q3 Urgent, not important','Delegate, compress, or lower the standard. Do not let it pose as Q1.'],
+          ['Q4 Neither','Drop or defer. Leaving it on the board only manufactures anxiety.']
+        ]},
+        {h:'XP and levels', rows:[
+          ['Main finished',XP.main+' XP, plus '+XP.early+' if you are 3 or more days early. Finishing at the wire earns the base only.'],
+          ['Cycle rolled',XP.cycle+' XP per round.'],
+          ['Side finished','Light '+XP.side.light+', medium '+XP.side.medium+', heavy '+XP.side.heavy+' XP. Once per day each.'],
+          ['Streak','Finish anything, main or side, and the day counts. Breaking it resets to zero but costs no XP — levels only go up.'],
+          ['Levelling','Level 1 needs 100 XP, then 60 more each level. Un-completing a main quest does not refund XP.']
+        ]},
+        {h:'Appearance and language', rows:[
+          ['Dark / light','Top right. Saved on this device only; it does not affect anyone sharing the board.'],
+          ['中文 / EN','Same. Switching leaves your own task names and notes exactly as you typed them.']
+        ]},
+        {h:'Sharing and limits', p:'Same space code, same board. Main quests, the side quest pool and the team list are shared; level, streak and today\'s slots are per person.',
+         note:'A name plus a code is not a password-protected account. The code is the key, anyone holding it can read and write, and there is no version history. Keep participant data and anything confidential off this board, and keep your own copy of what matters.'}
+      ]};
+  }
+  function modalGuide(){
+    const g = guideData();
+    const body = g.secs.map(s=>{
+      let h = '<h3>'+s.h+'</h3>';
+      if(s.p) h += '<p>'+s.p+'</p>';
+      if(s.steps) h += '<ol class="gsteps">'+s.steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
+      if(s.rows) h += '<table class="gtable">'+s.rows.map(r=>'<tr><td><span class="gkey">'+r[0]+'</span></td><td>'+r[1]+'</td></tr>').join('')+'</table>';
+      if(s.note) h += '<div class="gnote">'+s.note+'</div>';
+      return h;
+    }).join('');
+    return `<div class="scrim" data-act="scrim"><div class="modal wide guide">
+      <h2>${T().bGuide}</h2><p class="lead">${g.lead}</p>${body}
+      <div class="modal-acts"><button class="btn btn-teal" data-act="close">${T().startUse}</button></div>
+    </div></div>`;
+  }
+
+  /* --- 其他對話框 --- */
+  function viewModal(){
+    if(S.modal==='guide') return modalGuide();
+    if(S.modal==='share') return modalShare();
+    if(S.modal==='settings') return modalSettings();
+    if(S.modal==='side') return modalSide();
+    return modalEdit();
+  }
+  function modalEdit(){
+    const t = S.editing, isNew = !t.id;
+    return `<div class="scrim" data-act="scrim"><div class="modal">
+      <h2>${isNew?T().mNewMain:T().mEditMain}</h2>
+      <div class="field"><label for="f-title">${T().fTitle}</label>
+        <input class="ctrl" id="f-title" value="${esc(t.title)}" placeholder="${esc(T().fTitlePh)}"></div>
+      <div class="field"><label for="f-due">${T().fDue}</label>
+        <input class="ctrl" id="f-due" type="date" value="${esc(t.due)}">
+        <div class="hint">${T().fDueHint}</div></div>
+      <div class="field"><label>${T().fImp}</label>
+        <div class="seg">
+          <button data-act="imp" data-v="1" aria-pressed="${!!t.important}">${T().important}</button>
+          <button data-act="imp" data-v="0" aria-pressed="${!t.important}">${T().unimportant}</button>
+        </div></div>
+      <div class="field"><label>${T().fRepeat}</label>
+        <div class="seg">${['none','daily','weekly','monthly','yearly'].map(r=>
+          `<button data-act="rep" data-v="${r}" aria-pressed="${(t.repeat||'none')===r}">${T().repeat[r]}</button>`).join('')}</div>
+        <div class="hint">${T().fRepeatHint}</div></div>
+      <div class="field"><label for="f-prog">${T().fProg} <span style="font-family:var(--mono)">${t.progress||0}%</span></label>
+        <input id="f-prog" type="range" min="0" max="100" step="5" value="${t.progress||0}" style="width:100%"></div>
+      <div class="field"><label for="f-note">${T().fNote}</label>
+        <textarea class="ctrl" id="f-note" rows="3" placeholder="${esc(T().fNotePh)}">${esc(t.note)}</textarea></div>
+      <div class="modal-acts">
+        <button class="btn btn-teal" data-act="save">${isNew?T().add:T().saveChanges}</button>
+        <button class="btn btn-ghost" data-act="close">${T().cancel}</button>
+      </div></div></div>`;
+  }
+  function modalSide(){
+    const q = S.editing, isNew = !q.id;
+    return `<div class="scrim" data-act="scrim"><div class="modal">
+      <h2>${isNew?T().mNewSide:T().mEditSide}</h2>
+      <p style="font-size:13px;color:var(--muted);margin:-6px 0 16px">${T().sideIntro(S.data.settings.sideLimit)}</p>
+      <div class="field"><label for="q-title">${T().qTitle}</label>
+        <input class="ctrl" id="q-title" value="${esc(q.title)}" placeholder="${esc(T().qTitlePh)}"></div>
+      <div class="field"><label>${T().qDiff}</label>
+        <div class="seg">${['light','medium','heavy'].map(d=>
+          `<button data-act="diff" data-v="${d}" aria-pressed="${q.difficulty===d}">${T().diff[d]} · ${XP.side[d]} XP</button>`).join('')}</div>
+        <div class="hint">${T().qDiffHint}</div></div>
+      <div class="field"><label for="q-note">${T().qNote}</label>
+        <textarea class="ctrl" id="q-note" rows="2" placeholder="${esc(T().qNotePh)}">${esc(q.note)}</textarea></div>
+      <div class="modal-acts">
+        <button class="btn btn-teal" data-act="save-side">${isNew?T().add:T().saveChanges}</button>
+        <button class="btn btn-ghost" data-act="close">${T().cancel}</button>
+      </div></div></div>`;
+  }
+  function modalShare(){
+    return `<div class="scrim" data-act="scrim"><div class="modal">
+      <h2>${T().mShare}</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin:0 0 14px">${T().shareIntro}</p>
+      <div class="code-box">${esc(S.code)}</div>
+      <div class="modal-acts">
+        <button class="btn btn-teal" data-act="copy">${T().copy}</button>
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" data-act="close">${T().close}</button>
+      </div>
+      <div class="note">${MODE==='local' ? T().shareLocalNote : T().shareNote}</div></div></div>`;
+  }
+  function modalSettings(){
+    const st = S.data.settings;
+    return `<div class="scrim" data-act="scrim"><div class="modal">
+      <h2>${T().mSettings}</h2>
+      <div class="field"><label for="s-name">${T().sName}</label>
+        <input class="ctrl" id="s-name" value="${esc(S.data.name)}"></div>
+      <div class="field"><label for="s-red">${T().sRed('<span style="font-family:var(--mono)">'+st.red+'</span>')}</label>
+        <input id="s-red" type="range" min="0" max="30" value="${st.red}" style="width:100%"></div>
+      <div class="field"><label for="s-amber">${T().sAmber('<span style="font-family:var(--mono)">'+st.yellow+'</span>')}</label>
+        <input id="s-amber" type="range" min="1" max="120" value="${st.yellow}" style="width:100%">
+        <div class="hint">${T().sAmberHint}</div></div>
+      <div class="field"><label>${T().sLimit}</label>
+        <div class="seg">
+          <button data-act="lim" data-v="1" aria-pressed="${st.sideLimit===1}">${T().sLimit1}</button>
+          <button data-act="lim" data-v="2" aria-pressed="${st.sideLimit===2}">${T().sLimit2}</button>
+        </div><div class="hint">${T().sLimitHint}</div></div>
+      <div class="field" style="border-top:1px solid var(--line);padding-top:16px">
+        <label>${T().dataSection}</label>
+        <div class="seg">
+          <button data-act="export">${T().bExport}</button>
+          <button data-act="import">${T().bImport}</button>
+        </div>
+        ${MODE==='local' ? '<div class="gnote" style="margin-bottom:0">'+T().localNote+'</div>' : ''}
+      </div>
+      <div class="modal-acts">
+        <button class="btn btn-teal" data-act="save-settings">${T().sSave}</button>
+        <button class="btn btn-ghost" data-act="close">${T().cancel}</button>
+      </div></div></div>`;
+  }
+
+  /* ===== 事件 ===== */
+  function bind(){
+    root.querySelectorAll('[data-act]').forEach(el => el.addEventListener('click', onClick));
+    const p = root.querySelector('#f-prog');
+    if(p) p.addEventListener('input', e=>{
+      S.editing.progress = Number(e.target.value);
+      const l = root.querySelector('label[for="f-prog"] span'); if(l) l.textContent = S.editing.progress+'%';
+    });
+    const sr = root.querySelector('#s-red'), sa = root.querySelector('#s-amber');
+    if(sr) sr.addEventListener('input', e=>{ root.querySelector('label[for="s-red"] span').textContent = e.target.value; });
+    if(sa) sa.addEventListener('input', e=>{ root.querySelector('label[for="s-amber"] span').textContent = e.target.value; });
+    const gc = root.querySelector('#g-code');
+    if(gc) gc.addEventListener('input', e=>{ e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
+  }
+  function stash(){
+    const t = S.editing; if(!t) return;
+    const g = id => root.querySelector('#'+id);
+    if(g('f-title')) t.title = g('f-title').value;
+    if(g('f-due')) t.due = g('f-due').value;
+    if(g('f-note')) t.note = g('f-note').value;
+    if(g('q-title')) t.title = g('q-title').value;
+    if(g('q-note')) t.note = g('q-note').value;
+  }
+  function upToast(up, base){
+    if(up){ const L = levelOf(me().xp); toast(base + T().levelUp(up, L.rank)); }
+    else toast(base);
+  }
+
+  async function onClick(e){
+    const el = e.currentTarget, act = el.dataset.act;
+    if(act==='scrim' && e.target !== el) return;
+    if(act==='ruler-bg' && e.target !== el) return;
+    if(act==='pin'){
+      e.stopPropagation();
+      S.bubble = (S.bubble === el.dataset.id) ? null : el.dataset.id;
+      render(); return;
+    }
+    if(act==='ruler-bg'){ S.bubble = null; render(); return; }
+    if(S.bubble) S.bubble = null;
+    const task = id => S.data.tasks.find(x=>x.id===id);
+    const quest = id => S.data.sideQuests.find(x=>x.id===id);
+
+    switch(act){
+      case 'theme':
+        S.theme = S.theme==='light' ? 'dark' : 'light';
+        setP('prefs', JSON.stringify({theme:S.theme, lang:S.lang})); render(); break;
+      case 'lang':
+        S.lang = S.lang==='zh' ? 'en' : 'zh';
+        setP('prefs', JSON.stringify({theme:S.theme, lang:S.lang})); render(); break;
+
+      case 'gen-code': { const f = root.querySelector('#g-code'); f.value = newCode(); f.focus(); break; }
+      case 'enter': {
+        const user = (root.querySelector('#g-user').value||'').trim();
+        const code = (root.querySelector('#g-code').value||'').trim().toUpperCase();
+        if(!user){ S.error=T().errName; render(); return; }
+        if(code.length < 4){ S.error=T().errCode; render(); return; }
+        S.user=user; S.code=code; S.error='';
+        root.innerHTML = '<div class="loading">'+T().opening+'</div>';
+        let d = await loadWorkspace(code);
+        if(!d) d = normalize({}, true);
+        S.data = d; S.stage='board'; me();
+        await setP('session', JSON.stringify({user:S.user, code:S.code}));
+        await persist();
+        if(!(await getP('guide-seen'))){ S.modal='guide'; setP('guide-seen','1'); }
+        render(); break;
+      }
+      case 'logout': S.stage='gate'; S.data=null; S.error=''; render(); break;
+      case 'view': S.view = el.dataset.v; render(); break;
+
+      case 'new': S.editing={title:'',due:TODAY,important:true,progress:0,repeat:'none',note:''}; S.modal='edit'; render(); break;
+      case 'edit': S.editing=Object.assign({}, task(el.dataset.id)); S.modal='edit'; render(); break;
+      case 'imp': stash(); S.editing.important = el.dataset.v==='1'; render(); break;
+      case 'rep': stash(); S.editing.repeat = el.dataset.v; render(); break;
+      case 'save': {
+        stash(); const t = S.editing;
+        if(!t.title.trim()){ toast(T().needTitle); return; }
+        if(!t.due){ toast(T().needDue); return; }
+        t.title=t.title.trim(); t.owner=S.user; t.updatedAt=Date.now();
+        if(t.id) S.data.tasks[S.data.tasks.findIndex(x=>x.id===t.id)] = t;
+        else { t.id=uid(); t.done=false; t.cycles=0; t.awarded=false; S.data.tasks.push(t); }
+        S.modal=null; S.editing=null; render(); await persist(); break;
+      }
+      case 'toggle': {
+        const t = task(el.dataset.id);
+        t.done = !t.done; t.owner = S.user;
+        if(t.done){
+          t.progress = 100;
+          if(!t.awarded){
+            t.awarded = true;
+            const n = daysLeft(t.due);
+            let gain = XP.main, why = T().xpMain(t.title);
+            if(n >= 3){ gain += XP.early; why += T().xpEarly(n); }
+            const up = award(gain, why);
+            render(); await persist(); upToast(up, '+'+gain+' XP　'+why); return;
+          }
+        }
+        render(); await persist(); break;
+      }
+      case 'cycle': {
+        const t = task(el.dataset.id);
+        t.cycles = (t.cycles||0)+1;
+        t.due = advance(t.due, t.repeat);
+        t.progress=0; t.done=false; t.owner=S.user;
+        const up = award(XP.cycle, T().xpCycle(t.title, t.cycles));
+        render(); await persist(); upToast(up, '+'+XP.cycle+' XP　'+T().pushed(t.due)); break;
+      }
+      case 'bump': {
+        const t = task(el.dataset.id);
+        t.progress = Math.min(100, (t.progress||0)+Number(el.dataset.step));
+        t.owner = S.user; render(); await persist(); break;
+      }
+      case 'del': {
+        const t = task(el.dataset.id);
+        if(!confirm(T().confirmDel(t.title))) return;
+        S.data.tasks = S.data.tasks.filter(x=>x.id!==t.id);
+        render(); await persist(); break;
+      }
+
+      case 'new-side': S.editing={title:'',difficulty:'light',note:''}; S.modal='side'; render(); break;
+      case 'edit-side': S.editing=Object.assign({}, quest(el.dataset.id)); S.modal='side'; render(); break;
+      case 'diff': stash(); S.editing.difficulty = el.dataset.v; render(); break;
+      case 'save-side': {
+        stash(); const q = S.editing;
+        if(!q.title.trim()){ toast(T().needQTitle); return; }
+        q.title = q.title.trim();
+        if(q.id) S.data.sideQuests[S.data.sideQuests.findIndex(x=>x.id===q.id)] = q;
+        else { q.id=uid(); S.data.sideQuests.push(q); }
+        S.modal=null; S.editing=null; S.view='side'; render(); await persist(); break;
+      }
+      case 'del-side': {
+        const q = quest(el.dataset.id);
+        if(!confirm(T().confirmDelSide(q.title))) return;
+        S.data.sideQuests = S.data.sideQuests.filter(x=>x.id!==q.id);
+        Object.keys(S.data.players).forEach(k=>{
+          const pl = S.data.players[k];
+          if(pl.daily){ pl.daily.picked = pl.daily.picked.filter(i=>i!==q.id); pl.daily.done = pl.daily.done.filter(i=>i!==q.id); }
+        });
+        render(); await persist(); break;
+      }
+      case 'pick-side': {
+        const p = me(), q = quest(el.dataset.id);
+        if(p.daily.picked.length >= S.data.settings.sideLimit){ toast(T().limitUsed); return; }
+        if(p.daily.picked.indexOf(q.id) >= 0) return;
+        p.daily.picked.push(q.id);
+        render(); await persist(); toast(T().took(q.title)); break;
+      }
+      case 'drop-side': {
+        const p = me();
+        p.daily.picked = p.daily.picked.filter(i=>i!==el.dataset.id);
+        render(); await persist(); break;
+      }
+      case 'clear-side': {
+        const p = me(), q = quest(el.dataset.id);
+        if(p.daily.done.indexOf(q.id) >= 0) return;
+        p.daily.done.push(q.id);
+        const gain = XP.side[q.difficulty];
+        const up = award(gain, T().xpSide(q.title));
+        render(); await persist(); upToast(up, '+'+gain+' XP　'+q.title); break;
+      }
+
+      case 'guide': S.modal='guide'; setP('guide-seen','1'); render(); break;
+      case 'share': S.modal='share'; render(); break;
+      case 'copy':
+        try{ await navigator.clipboard.writeText(S.code); toast(T().copied(S.code)); }
+        catch(err){ toast(T().copyFail); }
+        break;
+      case 'settings': S.modal='settings'; render(); break;
+      case 'lim': {
+        const nm = root.querySelector('#s-name').value;
+        const r = root.querySelector('#s-red').value, a = root.querySelector('#s-amber').value;
+        S.data.settings.sideLimit = Number(el.dataset.v);
+        render();
+        root.querySelector('#s-name').value = nm;
+        root.querySelector('#s-red').value = r; root.querySelector('label[for="s-red"] span').textContent = r;
+        root.querySelector('#s-amber').value = a; root.querySelector('label[for="s-amber"] span').textContent = a;
+        break;
+      }
+      case 'save-settings': {
+        S.data.name = root.querySelector('#s-name').value.trim() || T().app;
+        const r = Number(root.querySelector('#s-red').value);
+        let a = Number(root.querySelector('#s-amber').value);
+        if(a <= r) a = r+1;
+        S.data.settings.red = r; S.data.settings.yellow = a;
+        S.modal=null; render(); await persist(); toast(T().savedRules); break;
+      }
+      case 'export': {
+        const blob = new Blob([JSON.stringify({v:4, code:S.code, exportedAt:new Date().toISOString(), data:S.data}, null, 2)],
+          {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'deadline-ruler-' + S.code + '-' + TODAY + '.json';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(()=>URL.revokeObjectURL(url), 1000);
+        toast(T().exported); break;
+      }
+      case 'import': {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'application/json,.json';
+        inp.addEventListener('change', async ev => {
+          const f = ev.target.files && ev.target.files[0];
+          if(!f) return;
+          try{
+            const parsed = JSON.parse(await f.text());
+            const incoming = parsed && parsed.data ? parsed.data : parsed;
+            if(!incoming || !Array.isArray(incoming.tasks)) throw new Error('shape');
+            if(!confirm(T().importConfirm)) return;
+            S.data = normalize(incoming, false);
+            me(); S.modal = null; render(); await persist(); toast(T().importOk);
+          }catch(err){ toast(T().importFail); }
+        });
+        inp.click(); break;
+      }
+      case 'close': case 'scrim': S.modal=null; S.editing=null; render(); break;
+    }
+  }
+
+  /* Esc 關掉對話框或氣泡（桌機習慣，觸控裝置沒有影響） */
+  document.addEventListener('keydown', e=>{
+    if(e.key !== 'Escape') return;
+    if(S.modal){ S.modal=null; S.editing=null; render(); }
+    else if(S.bubble){ S.bubble=null; render(); }
+  });
+
+  /* ===== 啟動 ===== */
+  (async function boot(){
+    try{
+      const pref = await getP('prefs');
+      if(pref){ const o = JSON.parse(pref); if(o.theme) S.theme=o.theme; if(o.lang) S.lang=o.lang; }
+      else if(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme='dark';
+    }catch(e){}
+    render();
+    const sess = await getP('session');
+    if(sess){
+      try{
+        const o = JSON.parse(sess);
+        if(o.code && o.user){
+          S.user=o.user; S.code=o.code;
+          const d = await loadWorkspace(o.code);
+          if(d){ S.data=d; S.stage='board'; me(); render(); return; }
+        }
+      }catch(e){}
+    }
+    S.stage='gate'; render();
+  })();
+})();
+</script>
+
+</body>
+</html>

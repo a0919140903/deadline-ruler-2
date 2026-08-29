@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Quest ledger icon">
+  <title>週期進度表 — 任務書</title>
+
+  <rect width="512" height="512" rx="112" fill="#16233A"/>
+
+  <!-- 書頁側邊：露出的紙緣，帶刻度，呼應期限刻度尺 -->
+  <path d="M148 74 h248 a30 30 0 0 1 30 30 v304 a30 30 0 0 1 -30 30 H148 Z" fill="#EDF0EA"/>
+  <g fill="#9AA79A">
+    <rect x="396" y="116" width="30" height="10" rx="5"/>
+    <rect x="396" y="156" width="30" height="10" rx="5"/>
+    <rect x="396" y="196" width="30" height="10" rx="5"/>
+    <rect x="396" y="236" width="30" height="10" rx="5"/>
+    <rect x="396" y="276" width="30" height="10" rx="5"/>
+    <rect x="396" y="316" width="30" height="10" rx="5"/>
+    <rect x="396" y="356" width="30" height="10" rx="5"/>
+  </g>
+
+  <!-- 書封 -->
+  <path d="M148 64 h208 a40 40 0 0 1 40 40 v304 a40 40 0 0 1 -40 40 H148 Z" fill="#2F6F6B"/>
+  <path d="M148 64 h208 a40 40 0 0 1 40 40 v46 H148 Z" fill="#3F8C86"/>
+
+  <!-- 書脊 -->
+  <path d="M92 64 h56 v384 h-56 a20 20 0 0 1 -20 -20 v-344 a20 20 0 0 1 20 -20 Z" fill="#1F4E4A"/>
+  <rect x="106" y="110" width="10" height="292" rx="5" fill="#16233A" opacity=".5"/>
+
+  <!-- 三色任務列：紅／黃／綠 -->
+  <g>
+    <circle cx="196" cy="180" r="24" fill="#E04A38"/>
+    <rect x="232" y="167" width="132" height="26" rx="13" fill="#F4F7F1"/>
+
+    <circle cx="196" cy="256" r="24" fill="#EFAF1E"/>
+    <rect x="232" y="243" width="104" height="26" rx="13" fill="#F4F7F1" opacity=".72"/>
+
+    <circle cx="196" cy="332" r="24" fill="#57B26E"/>
+    <rect x="232" y="319" width="120" height="26" rx="13" fill="#F4F7F1" opacity=".46"/>
+  </g>
+
+  <!-- 書籤緞帶：停在紅色那一列，指向最緊迫的任務 -->
+  <path d="M320 64 h76 v168 l-38 -34 -38 34 Z" fill="#C08608"/>
+  <path d="M320 64 h38 v134 l-38 34 Z" fill="#EFAF1E"/>
+</svg>

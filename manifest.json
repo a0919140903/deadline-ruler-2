@@ -1,0 +1,19 @@
+{
+  "name": "週期進度表 · Deadline Ruler",
+  "short_name": "任務書",
+  "description": "主線與支線進度表，依期限自動標色與排序",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#EDF0EA",
+  "theme_color": "#16233A",
+  "icons": [
+    { "src": "icon-48.png",  "sizes": "48x48",   "type": "image/png" },
+    { "src": "icon-128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
